@@ -1,5 +1,5 @@
 import { Types } from "mongoose";
-import { UserRole } from "../models/auth.model";
+import { RegistrationType, UserRole } from "../models/auth.model";
 
 export interface LoginDto {
   email: string;
@@ -17,6 +17,7 @@ export interface SignupDto {
   password: string;
   name: string;
   role: UserRole;
+  registrationType?: RegistrationType;
 }
 
 export interface SignupResponseDto { message: string; email: string; }
@@ -48,6 +49,8 @@ export interface AuthResponseDto {
     isSuperAdmin?: boolean;
   };
   token: string;
+  refreshToken: string;
+  sessionId: string;
 }
 
 export interface JwtPayload {
@@ -56,4 +59,5 @@ export interface JwtPayload {
   role: string;
   isSuperAdmin?: boolean;
   tokenVersion?: number;
+  sessionId?: string;
 }

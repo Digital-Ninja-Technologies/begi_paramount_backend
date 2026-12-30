@@ -15,10 +15,13 @@ import { ConflictError } from "../../../common/errors/ConflictError";
 import { ForbiddenError } from "../../../common/errors/ForbiddenError";
 import { BadRequestError } from "../../../common/errors/BadRequestError";
 import { comparePassword, hashPassword } from "../../../common/utils/password";
-import { generateAccessToken } from "../../../common/utils/jwt";
-import { IUser, UserRole } from "../models/auth.model";
+import { generateAccessToken, generateRefreshToken } from "../../../common/utils/jwt";
+import { AccountStatus, AgentApprovalStatus, IUser, User, UserRole } from "../models/auth.model";
+import { UserSession } from "../models/session.model";
 import { createHash, randomBytes } from "crypto";
 import { env } from "../../../config/application";
+import jwt from "jsonwebtoken";
+import mongoose, { Types } from "mongoose";
 import { SignupResponseDto } from "../dto/auth.dto";
 import { emailVerificationTemplate } from "../templates/email-verification.template";
 import { passwordResetTemplate } from "../templates/password-reset.template";
@@ -37,7 +40,7 @@ export class AuthService {
   }
 
   // Build the requested result.
-  private async buildAuthResponse(user: IUser): Promise<AuthResponseDto> {
+  private async buildAuthResponse(user: IUser, sessionId: string, refreshToken: string): Promise<AuthResponseDto> {
     const isSuperAdmin = Boolean(
       user.isSuperAdmin || user.role === UserRole.SUPER_ADMIN,
     );
@@ -48,6 +51,7 @@ export class AuthService {
       role: user.role,
       isSuperAdmin,
       tokenVersion: user.tokenVersion || 0,
+      sessionId,
     });
 
     return {
@@ -59,6 +63,8 @@ export class AuthService {
         isSuperAdmin,
       },
       token,
+      refreshToken,
+      sessionId,
     };
   }
 
@@ -86,6 +92,7 @@ export class AuthService {
       isSuperAdmin: false,
       isEmailVerified: false,
       name: dto.name.trim(),
+      ...(dto.registrationType ? { registrationType: dto.registrationType, agentApprovalStatus: AgentApprovalStatus.PENDING } : {}),
     });
     await this.sendEmailVerification(user);
     return {
@@ -96,7 +103,7 @@ export class AuthService {
   }
 
   // Authenticates a user and returns the  session data.
-  async login(loginData: LoginDto): Promise<AuthResponseDto> {
+  async login(loginData: LoginDto, metadata: { ipAddress?: string; userAgent?: string; deviceInfo?: string } = {}): Promise<AuthResponseDto> {
     const user = await this.userRepo.findByEmail(loginData.email);
 
     if (!user || !user.passwordHash) {
@@ -112,8 +119,61 @@ export class AuthService {
     }
     if (user.isEmailVerified === false)
       throw new UnauthorizedError("Verify your email before logging in");
+    if (user.accountStatus === AccountStatus.SUSPENDED) throw new ForbiddenError("Account is suspended");
 
-    return this.buildAuthResponse(user);
+    const sessionId = new Types.ObjectId().toString();
+    const refreshToken = generateRefreshToken(sessionId);
+    await UserSession.create({ _id: sessionId, userId: user._id, tokenHash: this.hashToken(refreshToken), expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), lastActivityAt: new Date(), ...metadata });
+    return this.buildAuthResponse(user, sessionId, refreshToken);
+  }
+
+  async refresh(refreshToken: string): Promise<AuthResponseDto> {
+    let payload: { sessionId?: string; type?: string };
+    try { payload = jwt.verify(refreshToken, env.JWT_REFRESH_SECRET) as typeof payload; }
+    catch { throw new UnauthorizedError("Invalid or expired refresh token"); }
+    if (!payload.sessionId || payload.type !== "refresh") throw new UnauthorizedError("Invalid refresh token");
+    const session = await UserSession.findById(payload.sessionId).select("+tokenHash +previousTokenHashes");
+    if (!session || session.revokedAt || session.expiresAt <= new Date()) throw new UnauthorizedError("Session expired or revoked");
+    const presentedHash = this.hashToken(refreshToken);
+    if (session.tokenHash !== presentedHash) {
+      if (session.previousTokenHashes.includes(presentedHash)) {
+        session.revokedAt = new Date(); await session.save();
+        throw new UnauthorizedError("Refresh token reuse detected; session revoked");
+      }
+      throw new UnauthorizedError("Invalid refresh token");
+    }
+    const user = await this.userRepo.findById(session.userId.toString());
+    if (!user || user.accountStatus === AccountStatus.SUSPENDED || user.isEmailVerified === false) throw new UnauthorizedError("Account is not eligible to refresh");
+    const nextRefresh = generateRefreshToken(session.id);
+    const rotated = await UserSession.findOneAndUpdate({ _id: session._id, tokenHash: presentedHash, revokedAt: { $exists: false }, expiresAt: { $gt: new Date() } }, { $addToSet: { previousTokenHashes: presentedHash }, $set: { tokenHash: this.hashToken(nextRefresh), lastActivityAt: new Date() } }, { new: true });
+    if (!rotated) {
+      await UserSession.updateOne({ _id: session._id, revokedAt: { $exists: false } }, { $set: { revokedAt: new Date() } });
+      throw new UnauthorizedError("Refresh token has already been used; session revoked");
+    }
+    const token = generateAccessToken({ userId: user._id.toString(), email: user.email, role: user.role, isSuperAdmin: Boolean(user.isSuperAdmin || user.role === UserRole.SUPER_ADMIN), tokenVersion: user.tokenVersion || 0, sessionId: session.id });
+    return { user: { id: user._id, email: user.email, name: user.name, role: user.role, isSuperAdmin: Boolean(user.isSuperAdmin || user.role === UserRole.SUPER_ADMIN) }, token, refreshToken: nextRefresh, sessionId: session.id };
+  }
+
+  async listSessions(userId: string) {
+    return UserSession.find({ userId, revokedAt: { $exists: false }, expiresAt: { $gt: new Date() } }).select("createdAt lastActivityAt expiresAt ipAddress userAgent deviceInfo").sort({ lastActivityAt: -1 }).lean();
+  }
+  async revokeSession(userId: string, sessionId: string, actorId = userId, context: { ipAddress?: string; userAgent?: string } = {}) {
+    const session = await UserSession.findOneAndUpdate({ _id: sessionId, userId, revokedAt: { $exists: false } }, { $set: { revokedAt: new Date() } }, { new: true });
+    if (!session) throw new NotFoundError("Active session not found");
+    await new (await import("../../audit/services/audit-log.service")).AuditLogService().record({ actorId, action: "SESSION_REVOKED", resourceType: "UserSession", resourceId: sessionId, metadata: { userId }, ...context });
+    return { sessionId, revoked: true };
+  }
+  async revokeAllSessions(userId: string, actorId = userId, context: { ipAddress?: string; userAgent?: string } = {}) {
+    const result = await UserSession.updateMany({ userId, revokedAt: { $exists: false } }, { $set: { revokedAt: new Date() } });
+    await new (await import("../../audit/services/audit-log.service")).AuditLogService().record({ actorId, action: "SESSIONS_REVOKED", resourceType: "User", resourceId: userId, metadata: { revokedCount: result.modifiedCount }, ...context });
+    return { revokedCount: result.modifiedCount };
+  }
+  async logout(userId: string, sessionId?: string, context: { ipAddress?: string; userAgent?: string } = {}) {
+    if (sessionId) {
+      const result = await UserSession.updateOne({ _id: sessionId, userId, revokedAt: { $exists: false } }, { $set: { revokedAt: new Date() } });
+      if (result.modifiedCount) await new (await import("../../audit/services/audit-log.service")).AuditLogService().record({ actorId: userId, action: "SESSION_REVOKED", resourceType: "UserSession", resourceId: sessionId, metadata: { userId, reason: "logout" }, ...context });
+    }
+    return { message: "Logged out successfully" };
   }
 
   // Creates an administrator account
@@ -197,10 +257,15 @@ export class AuthService {
 
     const newPasswordHash = await hashPassword(dto.newPassword);
 
-    await this.userRepo.update(userId, {
-      passwordHash: newPasswordHash,
-      tokenVersion: (user.tokenVersion || 0) + 1,
-    });
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        user.passwordHash = newPasswordHash;
+        user.tokenVersion = (user.tokenVersion || 0) + 1;
+        await user.save({ session });
+        await UserSession.updateMany({ userId, revokedAt: { $exists: false } }, { $set: { revokedAt: new Date() } }, { session });
+      });
+    } finally { await session.endSession(); }
 
     return {
       message: "Password changed successfully",
@@ -249,6 +314,9 @@ export class AuthService {
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
       notificationPreferences: user.notificationPreferences,
+      accountStatus: user.accountStatus,
+      registrationType: user.registrationType,
+      agentApprovalStatus: user.agentApprovalStatus,
     };
   }
 
@@ -270,7 +338,13 @@ export class AuthService {
   async closeAccount(userId: string, password: string) {
     const user = await this.userRepo.findById(userId);
     if (!user || !(await comparePassword(password, user.passwordHash))) throw new BadRequestError("Password is incorrect");
-    await this.userRepo.deleteById(userId);
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await UserSession.updateMany({ userId, revokedAt: { $exists: false } }, { $set: { revokedAt: new Date() } }, { session });
+        await User.deleteOne({ _id: userId }, { session });
+      });
+    } finally { await session.endSession(); }
     return { message: "Account deleted successfully" };
   }
 
@@ -334,7 +408,13 @@ export class AuthService {
     user.tokenVersion = (user.tokenVersion || 0) + 1;
     user.passwordResetTokenHash = undefined;
     user.passwordResetExpiresAt = undefined;
-    await user.save();
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await user.save({ session });
+        await UserSession.updateMany({ userId: user._id, revokedAt: { $exists: false } }, { $set: { revokedAt: new Date() } }, { session });
+      });
+    } finally { await session.endSession(); }
     return { message: "Password reset successfully" };
   }
 

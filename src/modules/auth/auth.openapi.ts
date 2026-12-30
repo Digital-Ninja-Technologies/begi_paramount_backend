@@ -25,6 +25,7 @@ const UserProfileSchema = z.object({
   id: z.string(), email: z.string().email(), name: z.string(),
   phoneNumber: z.string().nullable().optional(), role: z.string(),
   isSuperAdmin: z.boolean(), isEmailVerified: z.boolean(),
+  accountStatus: z.string().optional(), registrationType: z.string().optional(), agentApprovalStatus: z.string().optional(),
   createdAt: z.string().datetime(), updatedAt: z.string().datetime(),
   notificationPreferences: z.object({
     paymentReminders: z.boolean(), deficitAlerts: z.boolean(),
@@ -34,6 +35,7 @@ const UserProfileSchema = z.object({
 const AuthResultSchema = z.object({
   user: z.object({ id: z.string(), email: z.string().email(), name: z.string(), role: z.string(), isSuperAdmin: z.boolean().optional() }),
   token: z.string(),
+  refreshToken: z.string(), sessionId: z.string(),
 });
 const MessageResultSchema = z.object({ message: z.string() });
 const SignupResultSchema = z.object({ message: z.string(), email: z.string().email() });
@@ -52,8 +54,8 @@ register("post", "/auth/verify-email", "Verify an email address", { body: EmailT
 register("post", "/auth/resend-verification", "Request a verification email", { body: EmailAddressValidator });
 register("post", "/auth/forgot-password", "Request a password reset", { body: EmailAddressValidator });
 register("post", "/auth/reset-password", "Reset a password", { body: PasswordResetValidator });
-register("post", "/auth/admin", "Create an admin account", { body: AddAdminValidator, protected: true, status: 201, description: "Requires a super-admin account." });
-register("delete", "/auth/admin/{id}", "Delete an admin account", { protected: true, description: "Requires a super-admin account." });
+register("post", "/auth/admin", "Create an admin account", { body: AddAdminValidator, protected: true, status: 201, description: "Requires the User:CREATE permission." });
+register("delete", "/auth/admin/{id}", "Delete an admin account", { protected: true, description: "Requires the User:DELETE permission." });
 register("patch", "/auth/change-password", "Change the authenticated user's password", { body: ChangePasswordValidator, protected: true });
-register("get", "/auth/admins", "List admin accounts", { protected: true, description: "Requires a super-admin account." });
-register("get", "/auth/customers", "List customer accounts", { protected: true, description: "Requires an admin or super-admin account." });
+register("get", "/auth/admins", "List admin accounts", { protected: true, description: "Requires the User:READ permission." });
+register("get", "/auth/customers", "List customer accounts", { protected: true, description: "Requires the User:READ permission." });

@@ -3,6 +3,7 @@ import { BadRequestError } from "../../../common/errors/BadRequestError";
 import { NotFoundError } from "../../../common/errors/NotFoundError";
 import { PageOptions, PaginatedResult, pageResult } from "../../../common/utils/pagination";
 import { IAuditLog } from "../models/audit-log.model";
+import type { ClientSession } from "mongoose";
 import { AuditLogFilters, AuditRepository } from "../repositories/audit.repository";
 
 export class AuditLogService {
@@ -14,6 +15,9 @@ export class AuditLogService {
     resourceType: string;
     resourceId: string;
     metadata?: Record<string, unknown>;
+    ipAddress?: string;
+    userAgent?: string;
+    session?: ClientSession;
   }): Promise<void> {
     await this.repository.create({
       actor: input.actorId,
@@ -21,7 +25,9 @@ export class AuditLogService {
       resourceType: input.resourceType,
       resourceId: input.resourceId,
       metadata: input.metadata,
-    });
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent,
+    }, input.session);
   }
 
   async listAll(

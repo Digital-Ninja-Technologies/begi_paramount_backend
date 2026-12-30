@@ -7,6 +7,7 @@ import "../../modules/auth/auth.openapi";
 import "../../modules/admin/admin.openapi";
 import "../../modules/contact/contact.openapi";
 import "../../modules/notifications/notifications.openapi";
+import "../../modules/rbac/rbac.openapi";
 import "../../modules/audit/audit-log.openapi";
 import "../../api/routes/health.openapi";
 

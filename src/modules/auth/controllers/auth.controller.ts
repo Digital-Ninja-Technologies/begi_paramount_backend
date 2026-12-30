@@ -14,7 +14,7 @@ export class AuthController {
   login = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { email, password } = req.body;
-      const result = await this.authService.login({ email, password });
+      const result = await this.authService.login({ email, password }, { ipAddress: req.ip, userAgent: req.get("user-agent"), deviceInfo: req.get("x-device-info") });
       successResponse(res, 'Login successful', result, 200);
     } catch (error) {
       next(error);
@@ -121,6 +121,27 @@ export class AuthController {
 
   closeAccount = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try { successResponse(res, "Account deleted successfully", await this.authService.closeAccount(req.user!.userId, req.body.password)); }
+    catch (error) { next(error); }
+  };
+
+  refresh = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try { successResponse(res, "Token refreshed successfully", await this.authService.refresh(req.body.refreshToken)); }
+    catch (error) { next(error); }
+  };
+  logout = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try { successResponse(res, "Logged out successfully", await this.authService.logout(req.user!.userId, req.user?.sessionId, { ipAddress: req.ip, userAgent: req.get("user-agent") })); }
+    catch (error) { next(error); }
+  };
+  sessions = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try { successResponse(res, "Sessions retrieved successfully", await this.authService.listSessions(req.user!.userId)); }
+    catch (error) { next(error); }
+  };
+  revokeSession = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try { successResponse(res, "Session revoked successfully", await this.authService.revokeSession(req.user!.userId, String(req.params.id), req.user!.userId, { ipAddress: req.ip, userAgent: req.get("user-agent") })); }
+    catch (error) { next(error); }
+  };
+  revokeAllSessions = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try { successResponse(res, "All sessions revoked successfully", await this.authService.revokeAllSessions(req.user!.userId, req.user!.userId, { ipAddress: req.ip, userAgent: req.get("user-agent") })); }
     catch (error) { next(error); }
   };
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { UserRole } from '../models/auth.model';
+import { RegistrationType, UserRole } from '../models/auth.model';
 
 export const LoginValidator = z.object({
   email: z.string().email('Invalid email format').min(1, 'Email is required'),
@@ -21,6 +21,7 @@ export const SignupValidator = z.object({
   password: z.string().min(6, 'Password must be at least 6 characters'),
   name: z.string().trim().min(2, 'Name is required'),
   role: z.enum([UserRole.CUSTOMER, UserRole.COVERED_PERSON]).default(UserRole.CUSTOMER),
+  registrationType: z.nativeEnum(RegistrationType).optional(),
 });
 
 export type SignupValidation = z.infer<typeof SignupValidator>;
@@ -40,6 +41,7 @@ export const UpdateProfileValidator = z.object({
 });
 export type UpdateProfileDto = z.infer<typeof UpdateProfileValidator>;
 export const CloseAccountValidator = z.object({ password: z.string().min(1) });
+export const RefreshTokenValidator = z.object({ refreshToken: z.string().min(20) });
 
 export const ChangePasswordValidator = z.object({
   currentPassword: z.string().min(1, 'Current password is required'),

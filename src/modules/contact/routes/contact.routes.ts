@@ -1,7 +1,6 @@
 import { Router } from "express";
-import { authRequired, requireRole } from "../../../api/middlewares/auth";
+import { authRequired, authorize } from "../../../api/middlewares/auth";
 import { validate } from "../../../common/validations/validate";
-import { UserRole } from "../../auth/models/auth.model";
 import { ContactController } from "../controllers/contact.controller";
 import { CreateContactSubmissionValidator } from "../validators/contact.validator";
 import { createRateLimiter } from "../../../api/middlewares/rateLimit";
@@ -20,14 +19,14 @@ router.post("/", contactLimit, validate(CreateContactSubmissionValidator), contr
 router.get(
   "/admin",
   authRequired,
-  requireRole([UserRole.ADMIN]),
+  authorize("Contact:READ"),
   controller.listAll,
 );
 
 router.get(
   "/admin/:id",
   authRequired,
-  requireRole([UserRole.ADMIN]),
+  authorize("Contact:READ"),
   controller.getById,
 );
 

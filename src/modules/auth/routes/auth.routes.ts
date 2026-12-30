@@ -3,8 +3,7 @@ import { AuthController } from "../controllers/auth.controller";
 import { validate } from "../../../common/validations/validate";
 import {
   authRequired,
-  requireAdmin,
-  requireSuperAdmin,
+  authorize,
 } from "../../../api/middlewares/auth";
 import { createRateLimiter } from "../../../api/middlewares/rateLimit";
 import {
@@ -18,6 +17,7 @@ import {
   NotificationPreferencesValidator,
   CloseAccountValidator,
   UpdateProfileValidator,
+  RefreshTokenValidator,
 } from "../validators/auth.validator";
 
 const router = Router();
@@ -56,6 +56,11 @@ router.post(
   validate(LoginValidator),
   authController.login,
 );
+router.post("/refresh", validate(RefreshTokenValidator), authController.refresh);
+router.post("/logout", authRequired, authController.logout);
+router.get("/sessions", authRequired, authController.sessions);
+router.delete("/sessions", authRequired, authController.revokeAllSessions);
+router.delete("/sessions/:id", authRequired, authController.revokeSession);
 
 router.get("/me", authRequired, authController.getProfile);
 router.patch("/me", authRequired, validate(UpdateProfileValidator), authController.updateProfile);
@@ -100,7 +105,7 @@ router.post(
 router.post(
   "/admin",
   authRequired,
-  requireSuperAdmin,
+  authorize("User:CREATE"),
   validate(AddAdminValidator),
   authController.addAdmin,
 );
@@ -109,7 +114,7 @@ router.post(
 router.delete(
   "/admin/:id",
   authRequired,
-  requireSuperAdmin,
+  authorize("User:DELETE"),
   authController.deleteAdmin,
 );
 
@@ -125,14 +130,14 @@ router.patch(
 router.get(
   "/admins",
   authRequired,
-  requireSuperAdmin,
+  authorize("User:READ"),
   authController.getAdmins,
 );
 
 router.get(
   "/customers",
   authRequired,
-  requireAdmin,
+  authorize("User:READ"),
   authController.getCustomers,
 );
 

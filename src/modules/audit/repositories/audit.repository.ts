@@ -1,5 +1,6 @@
 import { PageOptions } from "../../../common/utils/pagination";
 import { AuditLog, IAuditLog } from "../models/audit-log.model";
+import type { ClientSession } from "mongoose";
 
 export interface AuditLogFilters {
   from?: Date;
@@ -10,8 +11,8 @@ export interface AuditLogFilters {
 }
 
 export class AuditRepository {
-  create(data: Parameters<typeof AuditLog.create>[0]) {
-    return AuditLog.create(data);
+  create(data: Parameters<typeof AuditLog.create>[0], session?: ClientSession) {
+    return session ? AuditLog.create([data], { session }).then(([item]) => item) : AuditLog.create(data);
   }
 
   async listAll(

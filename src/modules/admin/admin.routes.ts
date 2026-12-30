@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { authRequired, requireAdmin } from "../../api/middlewares/auth";
+import { authRequired, authorize } from "../../api/middlewares/auth";
 import { AdminController } from "./admin.controller";
 import { createRateLimiter } from "../../api/middlewares/rateLimit";
 
@@ -12,8 +12,8 @@ const reminderTriggerLimit = createRateLimiter(
   "Too many manual reminder trigger requests. Please wait before retrying.",
 );
 
-router.use(authRequired, requireAdmin);
-router.get("/overview", controller.overview);
-router.get("/users", controller.users);
-router.post("/reminders/trigger", reminderTriggerLimit, controller.triggerReminders);
+router.use(authRequired);
+router.get("/overview", authorize("Dashboard:READ"), controller.overview);
+router.get("/users", authorize("User:READ"), controller.users);
+router.post("/reminders/trigger", authorize("Notification:MANAGE"), reminderTriggerLimit, controller.triggerReminders);
 export default router;

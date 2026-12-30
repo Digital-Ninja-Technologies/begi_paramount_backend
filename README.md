@@ -2187,3 +2187,14 @@ npm run dev
 npm run build
 npm start
 ```
+# Account sessions and RBAC
+
+Authentication uses short lived access tokens and rotating refresh tokens. Refresh tokens are stored only as SHA-256 hashes in `UserSession` documents. Each access token is tied to a session, and protected requests check that the account and session remain active.
+
+Required environment variables include `JWT_SECRET`, `JWT_REFRESH_SECRET`, and `MONGODB_URI`. The existing Super Admin seed also uses `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` (only for initial creation), and optional `SUPER_ADMIN_NAME`.
+
+Run `npm run seed:super-admin` to idempotently seed the permission catalogue, the `SUPER_ADMIN` and `AGENT` system roles, the initial administrator account, and explicit Super Admin permission mappings. Role writes use MongoDB transactions, so the deployment and local MongoDB instance must be a replica set or sharded cluster with transaction support.
+
+Self-service session endpoints are `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/:id`, `DELETE /api/v1/auth/sessions`, `POST /api/v1/auth/logout`, and `POST /api/v1/auth/refresh`. Administrative RBAC and account endpoints are mounted under `/api/v1/admin` and require the matching explicit permission mapping.
+
+Agent and Referrer registration use one optional `registrationType` field (`AGENT` or `REFERRER`). Both share the `AGENT` role after approval. The current checkout has no Begi-specific leads or commission modules, so their business permissions and ownership queries are not introduced here.

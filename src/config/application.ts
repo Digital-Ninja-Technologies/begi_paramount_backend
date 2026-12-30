@@ -31,6 +31,7 @@ export const env = {
   PORT: Number(process.env.APP_PORT) || 3044,
 
   JWT_SECRET: required("JWT_SECRET"),
+  JWT_REFRESH_SECRET: required("JWT_REFRESH_SECRET"),
 
   MONGODB_URI: required("MONGODB_URI"),
 
@@ -47,6 +48,8 @@ export const env = {
 
   FRONTEND_URL: process.env.FRONTEND_URL || "http://localhost:3000",
   SUPER_ADMIN_EMAIL: process.env.SUPER_ADMIN_EMAIL || "",
+  SUPER_ADMIN_PASSWORD: process.env.SUPER_ADMIN_PASSWORD || "",
+  SUPER_ADMIN_NAME: process.env.SUPER_ADMIN_NAME || "",
 
 };
 

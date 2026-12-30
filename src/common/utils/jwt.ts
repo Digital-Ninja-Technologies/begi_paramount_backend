@@ -8,3 +8,7 @@ export function generateAccessToken(payload: JwtPayload) {
   });
 }
 
+export function generateRefreshToken(sessionId: string) {
+  return jwt.sign({ sessionId, type: "refresh" }, env.JWT_REFRESH_SECRET, { expiresIn: "30d" });
+}
+

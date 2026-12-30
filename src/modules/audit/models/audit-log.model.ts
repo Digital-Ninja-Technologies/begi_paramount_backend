@@ -6,6 +6,8 @@ export interface IAuditLog extends Document {
   resourceType: string;
   resourceId: string;
   metadata?: Record<string, unknown>;
+  ipAddress?: string;
+  userAgent?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -17,8 +19,10 @@ const AuditLogSchema = new Schema<IAuditLog>(
     resourceType: { type: String, required: true, index: true },
     resourceId: { type: String, required: true, index: true },
     metadata: { type: Schema.Types.Mixed },
+    ipAddress: { type: String, maxlength: 64 },
+    userAgent: { type: String, maxlength: 512 },
   },
-  { timestamps: true },
+  { timestamps: { createdAt: true, updatedAt: false }, strict: true },
 );
 
 AuditLogSchema.index({ resourceType: 1, resourceId: 1, createdAt: -1 });
