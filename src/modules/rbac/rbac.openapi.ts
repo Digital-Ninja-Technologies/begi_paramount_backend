@@ -1,6 +1,6 @@
 import { registry, bearer, standardResponses, jsonBody, successResponse } from "../../core/openapi/registry";
 import { z } from "zod";
-import { AccountStatusValidator, AgentApprovalValidator, CreateRoleValidator, UpdateRoleValidator } from "./validators/rbac.validator";
+import { AccountStatusValidator, AgentApprovalValidator, AgentCategoryValidator, CreateRoleValidator, UpdateRoleValidator } from "./validators/rbac.validator";
 import { PERMISSION_ACTIONS, PERMISSION_DOMAINS } from "./rbac.constants";
 const idParams = z.object({ id: z.string() });
 const userParams = z.object({ userId: z.string() });
@@ -33,6 +33,7 @@ register("get", "/admin/users/{userId}/sessions", "List a user's active sessions
 register("delete", "/admin/users/{userId}/sessions/{sessionId}", "Revoke a user's active session", undefined, z.object({ userId: z.string(), sessionId: z.string() }));
 register("patch", "/admin/users/{userId}/status", "Activate or suspend an account", AccountStatusValidator, userParams);
 register("patch", "/admin/users/{userId}/agent-status", "Approve, reject, or suspend an agent/referrer", AgentApprovalValidator, userParams);
+register("patch", "/admin/users/{userId}/agent-category", "Set an agent/referrer's public, agent, or staff category", AgentCategoryValidator, userParams);
 
 for (const [method, path, summary] of [
   ["post", "/auth/refresh", "Rotate a refresh token"],

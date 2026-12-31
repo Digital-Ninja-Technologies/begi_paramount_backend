@@ -2,7 +2,7 @@ import { Router } from "express";
 import { authRequired, authorize } from "../../api/middlewares/auth";
 import { validate } from "../../common/validations/validate";
 import { RbacController } from "./controllers/rbac.controller";
-import { AccountStatusValidator, AgentApprovalValidator, CreateRoleValidator, UpdateRoleValidator } from "./validators/rbac.validator";
+import { AccountStatusValidator, AgentApprovalValidator, AgentCategoryValidator, CreateRoleValidator, UpdateRoleValidator } from "./validators/rbac.validator";
 const router = Router(); const controller = new RbacController();
 router.use(authRequired);
 router.get("/permissions", authorize("Permission:READ"), controller.permissions);
@@ -18,4 +18,5 @@ router.get("/users/:userId/sessions", authorize("Session:READ"), controller.user
 router.delete("/users/:userId/sessions/:sessionId", authorize("Session:MANAGE"), controller.revokeUserSession);
 router.patch("/users/:userId/status", authorize("User:SUSPEND"), validate(AccountStatusValidator), controller.accountStatus);
 router.patch("/users/:userId/agent-status", authorize("Agent:APPROVE"), validate(AgentApprovalValidator), controller.agentApproval);
+router.patch("/users/:userId/agent-category", authorize("Agent:APPROVE"), validate(AgentCategoryValidator), controller.agentCategory);
 export default router;

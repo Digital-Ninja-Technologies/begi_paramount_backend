@@ -3,7 +3,7 @@ import { successResponse } from "../../../common/response/success-response";
 import { BadRequestError } from "../../../common/errors/BadRequestError";
 import { ForbiddenError } from "../../../common/errors/ForbiddenError";
 import { RbacService } from "../services/rbac.service";
-import { AccountStatus, AgentApprovalStatus } from "../../auth/models/auth.model";
+import { AccountStatus, AgentApprovalStatus, ReferrerCategory } from "../../auth/models/auth.model";
 
 const context = (req: Request) => ({ ipAddress: req.ip, userAgent: req.get("user-agent") });
 export class RbacController {
@@ -33,5 +33,14 @@ export class RbacController {
       if (![AgentApprovalStatus.APPROVED, AgentApprovalStatus.REJECTED, AgentApprovalStatus.SUSPENDED].includes(status)) throw new BadRequestError("Invalid agent approval status");
       successResponse(res, "Agent/referrer status updated", await this.service.setAgentStatus(userId, status, reason, req.user!.userId, context(req)));
     } catch (e) { next(e); }
+  };
+
+  // Sets an approved profile's public, agent, or staff classification for policy and reporting.
+  agentCategory = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      successResponse(res, "Agent/referrer category updated", await this.service.setAgentCategory(String(req.params.userId), req.body.category as ReferrerCategory, req.user!.userId, context(req)));
+    } catch (error) {
+      next(error);
+    }
   };
 }

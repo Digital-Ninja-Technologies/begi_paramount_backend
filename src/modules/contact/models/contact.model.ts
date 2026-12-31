@@ -1,9 +1,7 @@
 import mongoose, { Document, Schema } from "mongoose";
 
 export enum ContactTopic {
-  STARTING_A_PLAN = "Starting a plan",
-  EXISTING_PLAN = "An existing plan",
-  PHOTOGRAPHER_NETWORK = "Photographer network",
+  GENERAL_INQUIRY = "General inquiry",
   SOMETHING_ELSE = "Something else",
 }
 

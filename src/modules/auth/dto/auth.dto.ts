@@ -1,5 +1,5 @@
 import { Types } from "mongoose";
-import { RegistrationType, UserRole } from "../models/auth.model";
+import { PartnerCompany, ReferrerCategory, RegistrationType, UserRole } from "../models/auth.model";
 
 export interface LoginDto {
   email: string;
@@ -14,10 +14,13 @@ export interface AddAdminDto {
 
 export interface SignupDto {
   email: string;
-  password: string;
+  password?: string;
   name: string;
   role: UserRole;
-  registrationType?: RegistrationType;
+  registrationType: RegistrationType;
+  organization?: string;
+  phoneNumber: string;
+  acceptedReferralTerms: true;
 }
 
 export interface SignupResponseDto { message: string; email: string; }
@@ -47,6 +50,12 @@ export interface AuthResponseDto {
     name: string;
     role: string;
     isSuperAdmin?: boolean;
+    organization?: string;
+    phoneNumber?: string;
+    registrationType?: RegistrationType;
+    referrerCategory?: ReferrerCategory;
+    referralCode?: string;
+    companyAccess?: PartnerCompany[];
   };
   token: string;
   refreshToken: string;

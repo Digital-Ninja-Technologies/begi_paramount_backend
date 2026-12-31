@@ -3,7 +3,7 @@ import { BadRequestError } from "../../../common/errors/BadRequestError";
 import { ConflictError } from "../../../common/errors/ConflictError";
 import { NotFoundError } from "../../../common/errors/NotFoundError";
 import { AuditLogService } from "../../audit/services/audit-log.service";
-import { AccountStatus, AgentApprovalStatus, User } from "../../auth/models/auth.model";
+import { AccountStatus, AgentApprovalStatus, ReferrerCategory, User } from "../../auth/models/auth.model";
 import { UserSession } from "../../auth/models/session.model";
 import { generatePermissionDefinitions, permissionKey } from "../rbac.constants";
 import { Permission } from "../models/permission.model";
@@ -164,6 +164,24 @@ export class RbacService {
       if (role) await UserRoleAssignment.updateOne({ userId, roleId: role._id }, { $setOnInsert: { userId, roleId: role._id, assignedBy: actorId, assignedAt: new Date() } }, { upsert: true, session });
       await audit.record({ actorId, action: `AGENT_${status}`, resourceType: "User", resourceId: userId, metadata: { registrationType: user.registrationType, reason }, ...context, session });
       return { userId, registrationType: user.registrationType, status };
+    });
+  }
+
+  // Changes the reporting/policy category of an existing agent/referrer profile and records who made the change.
+  async setAgentCategory(userId: string, category: ReferrerCategory, actorId: string, context: { ipAddress?: string; userAgent?: string }) {
+    if (!Types.ObjectId.isValid(userId)) throw new BadRequestError("Invalid user id");
+
+    return this.transaction(async session => {
+      const user = await User.findById(userId).session(session);
+
+      if (!user || !user.registrationType) throw new NotFoundError("Agent/referrer profile not found");
+
+      const previousCategory = user.referrerCategory;
+      user.referrerCategory = category;
+      await user.save({ session });
+      await audit.record({ actorId, action: "AGENT_CATEGORY_CHANGED", resourceType: "User", resourceId: userId, metadata: { previousCategory, category }, ...context, session });
+
+      return { userId, category };
     });
   }
 }

@@ -10,6 +10,7 @@ import { Role } from "../modules/rbac/models/role.model";
 import { Permission } from "../modules/rbac/models/permission.model";
 import { RolePermission } from "../modules/rbac/models/role-permission.model";
 import { UserRoleAssignment } from "../modules/rbac/models/user-role.model";
+import { CompanyService } from "../modules/companies/services/company.service";
 
 async function main(): Promise<void> {
   const email = process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase();
@@ -22,6 +23,7 @@ async function main(): Promise<void> {
 
   try {
     await new RbacService().seedPermissions();
+    await new CompanyService().seedLaunchCompanies();
     const existing = await User.findOne({ email });
     let admin;
     if (existing) {

@@ -16,7 +16,7 @@ import { ForbiddenError } from "../../../common/errors/ForbiddenError";
 import { BadRequestError } from "../../../common/errors/BadRequestError";
 import { comparePassword, hashPassword } from "../../../common/utils/password";
 import { generateAccessToken, generateRefreshToken } from "../../../common/utils/jwt";
-import { AccountStatus, AgentApprovalStatus, IUser, User, UserRole } from "../models/auth.model";
+import { AccountStatus, AgentApprovalStatus, IUser, PartnerCompany, ReferrerCategory, User, UserRole } from "../models/auth.model";
 import { UserSession } from "../models/session.model";
 import { createHash, randomBytes } from "crypto";
 import { env } from "../../../config/application";
@@ -61,6 +61,12 @@ export class AuthService {
         name: user.name,
         role: user.role,
         isSuperAdmin,
+        organization: user.organization,
+        phoneNumber: user.phoneNumber,
+        registrationType: user.registrationType,
+        referrerCategory: user.referrerCategory,
+        referralCode: user.referralCode,
+        companyAccess: user.companyAccess,
       },
       token,
       refreshToken,
@@ -76,8 +82,15 @@ export class AuthService {
       throw new ConflictError("User with this email already exists");
     }
 
-    // hash password
-    const passwordHash = await hashPassword(dto.password);
+    // Password is optional in the signup form. When omitted, keep a secure
+    // unexposed credential until the user sets one through password reset.
+    const passwordHash = await hashPassword(dto.password || randomBytes(32).toString("hex"));
+
+    // Assign each agent/referrer a portable code that works across company websites.
+    let referralCode = `BEGI${randomBytes(6).toString("hex").toUpperCase()}`;
+    while (await User.exists({ referralCode })) {
+      referralCode = `BEGI${randomBytes(6).toString("hex").toUpperCase()}`;
+    }
     // Customers and covered persons can sign up; administrative roles cannot be self-assigned
     const safeRole =
       dto.role === UserRole.COVERED_PERSON
@@ -90,14 +103,23 @@ export class AuthService {
       passwordHash,
       role: safeRole,
       isSuperAdmin: false,
-      isEmailVerified: false,
       name: dto.name.trim(),
-      ...(dto.registrationType ? { registrationType: dto.registrationType, agentApprovalStatus: AgentApprovalStatus.PENDING } : {}),
+      phoneNumber: dto.phoneNumber.trim(),
+      organization: dto.organization?.trim() || undefined,
+      registrationType: dto.registrationType,
+      referrerCategory: dto.registrationType === "AGENT" ? ReferrerCategory.AGENT : ReferrerCategory.PUBLIC,
+      agentApprovalStatus: AgentApprovalStatus.PENDING,
+      companyAccess: Object.values(PartnerCompany),
+      referralTermsAcceptedAt: new Date(),
+      referralCode,
+      isEmailVerified: false,
     });
+
+    // Send the required email verification link; the account stays unable to use protected APIs until verified.
     await this.sendEmailVerification(user);
+
     return {
-      message:
-        "Signup completed. Check your email to verify the account before logging in.",
+      message: "Account created. Verify your email and wait for admin approval before submitting referrals.",
       email: user.email,
     };
   }
@@ -151,7 +173,7 @@ export class AuthService {
       throw new UnauthorizedError("Refresh token has already been used; session revoked");
     }
     const token = generateAccessToken({ userId: user._id.toString(), email: user.email, role: user.role, isSuperAdmin: Boolean(user.isSuperAdmin || user.role === UserRole.SUPER_ADMIN), tokenVersion: user.tokenVersion || 0, sessionId: session.id });
-    return { user: { id: user._id, email: user.email, name: user.name, role: user.role, isSuperAdmin: Boolean(user.isSuperAdmin || user.role === UserRole.SUPER_ADMIN) }, token, refreshToken: nextRefresh, sessionId: session.id };
+    return { user: { id: user._id, email: user.email, name: user.name, role: user.role, isSuperAdmin: Boolean(user.isSuperAdmin || user.role === UserRole.SUPER_ADMIN), organization: user.organization, phoneNumber: user.phoneNumber, registrationType: user.registrationType, referrerCategory: user.referrerCategory, referralCode: user.referralCode, companyAccess: user.companyAccess }, token, refreshToken: nextRefresh, sessionId: session.id };
   }
 
   async listSessions(userId: string) {
@@ -314,8 +336,12 @@ export class AuthService {
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
       notificationPreferences: user.notificationPreferences,
+      organization: user.organization,
+      companyAccess: user.companyAccess,
       accountStatus: user.accountStatus,
       registrationType: user.registrationType,
+      referrerCategory: user.referrerCategory,
+      referralCode: user.referralCode,
       agentApprovalStatus: user.agentApprovalStatus,
     };
   }

@@ -2,8 +2,7 @@ import { registry, bearer, jsonBody, standardResponses, successResponse, Unautho
 import { z } from "zod";
 import {
   AddAdminValidator, ChangePasswordValidator, CloseAccountValidator,
-  EmailAddressValidator, EmailTokenValidator, LoginValidator,
-  NotificationPreferencesValidator, PasswordResetValidator, SignupValidator,
+  EmailAddressValidator, EmailTokenValidator, LoginValidator, PasswordResetValidator, SignupValidator,
   UpdateProfileValidator,
 } from "./validators/auth.validator";
 
@@ -24,31 +23,27 @@ const register = (method: "get" | "post" | "patch" | "delete", path: string, sum
 const UserProfileSchema = z.object({
   id: z.string(), email: z.string().email(), name: z.string(),
   phoneNumber: z.string().nullable().optional(), role: z.string(),
+  organization: z.string().nullable().optional(), companyAccess: z.array(z.string()).optional(),
   isSuperAdmin: z.boolean(), isEmailVerified: z.boolean(),
   accountStatus: z.string().optional(), registrationType: z.string().optional(), agentApprovalStatus: z.string().optional(),
   createdAt: z.string().datetime(), updatedAt: z.string().datetime(),
-  notificationPreferences: z.object({
-    paymentReminders: z.boolean(), deficitAlerts: z.boolean(),
-    serviceRequestUpdates: z.boolean(), productNewsOffers: z.boolean(),
-  }).optional(),
 });
+
 const AuthResultSchema = z.object({
-  user: z.object({ id: z.string(), email: z.string().email(), name: z.string(), role: z.string(), isSuperAdmin: z.boolean().optional() }),
+  user: z.object({ id: z.string(), email: z.string().email(), name: z.string(), role: z.string(), isSuperAdmin: z.boolean().optional(), organization: z.string().optional(), phoneNumber: z.string().optional(), registrationType: z.string().optional(), companyAccess: z.array(z.string()).optional() }),
   token: z.string(),
   refreshToken: z.string(), sessionId: z.string(),
 });
 const MessageResultSchema = z.object({ message: z.string() });
 const SignupResultSchema = z.object({ message: z.string(), email: z.string().email() });
-const PreferencesSchema = z.object({
-  paymentReminders: z.boolean(), deficitAlerts: z.boolean(),
-  serviceRequestUpdates: z.boolean(), productNewsOffers: z.boolean(),
-});
 
 register("post", "/auth/signup", "Create an account", { body: SignupValidator, status: 201, data: SignupResultSchema });
 register("post", "/auth/login", "Log in", { body: LoginValidator, data: AuthResultSchema });
+
 register("get", "/auth/me", "Get the authenticated profile", { protected: true, data: UserProfileSchema });
+
 register("patch", "/auth/me", "Update the authenticated profile", { body: UpdateProfileValidator, protected: true, data: UserProfileSchema });
-register("patch", "/auth/notification-preferences", "Update notification preferences", { body: NotificationPreferencesValidator, protected: true, data: PreferencesSchema });
+
 register("delete", "/auth/me", "Delete the authenticated account", { body: CloseAccountValidator, protected: true, data: MessageResultSchema });
 register("post", "/auth/verify-email", "Verify an email address", { body: EmailTokenValidator });
 register("post", "/auth/resend-verification", "Request a verification email", { body: EmailAddressValidator });

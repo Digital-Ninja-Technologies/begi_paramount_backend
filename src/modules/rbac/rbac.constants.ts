@@ -1,11 +1,11 @@
 export const PERMISSION_DOMAINS = [
   "User", "Role", "Permission", "Session", "Agent", "Dashboard",
-  "AuditLog", "Contact", "File", "Notification",
+  "AuditLog", "Contact", "File", "Notification", "Referral", "Commission", "Earning", "Withdrawal",
 ] as const;
 
 export const PERMISSION_ACTIONS = [
   "CREATE", "READ", "UPDATE", "DELETE", "ADD", "MODIFY", "GET", "REMOVE",
-  "REGISTER", "APPROVE", "REJECT", "ASSIGN", "EXPORT", "MANAGE", "SUSPEND", "MARK_PAID",
+  "REGISTER", "APPROVE", "REJECT", "ASSIGN", "EXPORT", "MANAGE", "SUSPEND", "MARK_PAID", "REVIEW", "RELEASE", "REVERSE", "CONFIRM_PAYMENT",
 ] as const;
 
 export type PermissionDomain = typeof PERMISSION_DOMAINS[number];

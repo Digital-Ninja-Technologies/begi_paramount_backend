@@ -19,6 +19,7 @@ import router from "./api/routes";
 import { createRateLimiter } from "./api/middlewares/rateLimit";
 import { env } from "./config/application";
 import openApiRoutes from "./core/openapi/routes";
+import { Company } from "./modules/companies/models/company.model";
 
 declare global {
   namespace Express {
@@ -39,13 +40,44 @@ const allowedOrigins = [
   "http://localhost:5173",
 ].filter(Boolean);
 
+let companyOriginCache = new Set<string>();
+let companyOriginCacheExpiresAt = 0;
+
+// Loads configured active company website origins into a short-lived cache for public referral API CORS checks.
+async function getCompanyWebsiteOrigins(): Promise<Set<string>> {
+  if (Date.now() < companyOriginCacheExpiresAt) {
+    return companyOriginCache;
+  }
+
+  const companies = await Company.find({ isActive: true, acceptsReferrals: true, websiteUrl: { $exists: true, $ne: "" } }).select("websiteUrl").lean();
+  const origins = new Set<string>();
+
+  for (const company of companies) {
+    try {
+      origins.add(new URL(company.websiteUrl!).origin);
+    } catch {
+      // Invalid or incomplete company URLs are ignored until an admin corrects them.
+    }
+  }
+
+  companyOriginCache = origins;
+  companyOriginCacheExpiresAt = Date.now() + 60_000;
+
+  return origins;
+}
+
 app.use(
   cors({
     origin: (origin, callback) => {
       if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
-      return callback(new Error("CORS policy violation: origin not allowed"), false);
+
+      void getCompanyWebsiteOrigins().then(origins => {
+        callback(null, origins.has(origin));
+      }).catch(error => {
+        callback(error as Error, false);
+      });
     },
     credentials: true,
   }),

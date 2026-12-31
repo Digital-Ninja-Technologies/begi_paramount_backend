@@ -9,6 +9,13 @@ export enum UserRole {
 
 export enum AccountStatus { ACTIVE = "ACTIVE", SUSPENDED = "SUSPENDED" }
 export enum RegistrationType { AGENT = "AGENT", REFERRER = "REFERRER" }
+export enum ReferrerCategory { PUBLIC = "PUBLIC", AGENT = "AGENT", STAFF = "STAFF" }
+export enum PartnerCompany {
+  BEGI_PARAMOUNT = "BEGI_PARAMOUNT",
+  BFM = "BFM",
+  BEGI_CLEAN = "BEGI_CLEAN",
+  GAVIKINA_ENERGY = "GAVIKINA_ENERGY",
+}
 export enum AgentApprovalStatus { PENDING = "PENDING", APPROVED = "APPROVED", REJECTED = "REJECTED", SUSPENDED = "SUSPENDED" }
 
 export interface IUser extends Document {
@@ -17,6 +24,7 @@ export interface IUser extends Document {
   role: UserRole;
   isSuperAdmin: boolean;
   name: string;
+  organization?: string;
   phoneNumber?: string;
   isEmailVerified: boolean;
   tokenVersion: number;
@@ -26,7 +34,6 @@ export interface IUser extends Document {
   passwordResetExpiresAt?: Date;
   createdAt: Date;
   updatedAt: Date;
-  notificationPreferences: { paymentReminders: boolean; deficitAlerts: boolean; serviceRequestUpdates: boolean; productNewsOffers: boolean };
   accountStatus: AccountStatus;
   suspendedAt?: Date;
   suspendedBy?: mongoose.Types.ObjectId;
@@ -34,11 +41,15 @@ export interface IUser extends Document {
   activatedAt?: Date;
   activatedBy?: mongoose.Types.ObjectId;
   registrationType?: RegistrationType;
+  referrerCategory?: ReferrerCategory;
   agentApprovalStatus?: AgentApprovalStatus;
   approvedBy?: mongoose.Types.ObjectId;
   approvedAt?: Date;
   rejectionReason?: string;
   agentSuspensionReason?: string;
+  companyAccess: PartnerCompany[];
+  referralTermsAcceptedAt?: Date;
+  referralCode?: string;
 }
 
 const UserSchema = new Schema<IUser>(
@@ -71,6 +82,7 @@ const UserSchema = new Schema<IUser>(
     activatedAt: { type: Date },
     activatedBy: { type: Schema.Types.ObjectId, ref: "User" },
     registrationType: { type: String, enum: Object.values(RegistrationType) },
+    referrerCategory: { type: String, enum: Object.values(ReferrerCategory) },
     agentApprovalStatus: { type: String, enum: Object.values(AgentApprovalStatus) },
     approvedBy: { type: Schema.Types.ObjectId, ref: "User" },
     approvedAt: { type: Date },
@@ -81,15 +93,21 @@ const UserSchema = new Schema<IUser>(
     tokenVersion: { type: Number, required: true, default: 0 },
 
     name: { type: String, required: true, trim: true },
+    organization: { type: String, trim: true, maxlength: 160 },
     phoneNumber: { type: String, trim: true, maxlength: 30 },
+    companyAccess: { type: [{ type: String, enum: Object.values(PartnerCompany) }], default: [] },
+    referralTermsAcceptedAt: { type: Date },
+    referralCode: { type: String, trim: true, uppercase: true, maxlength: 32 },
     isEmailVerified: { type: Boolean, default: true },
     emailVerificationTokenHash: { type: String, select: false },
     emailVerificationExpiresAt: { type: Date, select: false },
     passwordResetTokenHash: { type: String, select: false },
     passwordResetExpiresAt: { type: Date, select: false },
-    notificationPreferences: { type: new Schema({ paymentReminders: { type: Boolean, default: true }, deficitAlerts: { type: Boolean, default: true }, serviceRequestUpdates: { type: Boolean, default: true }, productNewsOffers: { type: Boolean, default: false } }, { _id: false }), default: () => ({}) },
   },
   { timestamps: true },
 );
+
+// Keep referral codes unique while allowing older non-referrer accounts to have no code.
+UserSchema.index({ referralCode: 1 }, { unique: true, sparse: true });
 
 export const User = mongoose.model<IUser>("User", UserSchema);
