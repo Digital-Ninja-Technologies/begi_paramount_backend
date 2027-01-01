@@ -9,6 +9,7 @@ import { Company } from "../../companies/models/company.model";
 import { Referral, ReferralEligibility } from "../../referrals/models/referral.model";
 import { CommissionFrequency, CommissionRule, CommissionType } from "../models/commission-rule.model";
 import { Earning, LedgerBucket, LedgerEventType } from "../models/earning.model";
+import { WithdrawalSettings } from "../../withdrawals/models/withdrawal-settings.model";
 
 type Context = { ipAddress?: string; userAgent?: string };
 type RuleInput = { companyId: string; service?: string; type: CommissionType; value: number; capPerInvoiceNaira?: number; capTotalNaira?: number; frequency: CommissionFrequency; durationMonths?: number; holdingPeriodDays?: number };
@@ -86,7 +87,8 @@ export class EarningsService {
     const rule = await CommissionRule.findOne({ companyId, service: normalizedService, active: true }).sort({ version: -1 })
       || await CommissionRule.findOne({ companyId, service: { $exists: false }, active: true }).sort({ version: -1 });
     if (!rule) return undefined;
-    return { ruleId: rule._id, version: rule.version, type: rule.type, value: rule.value, capPerInvoiceKobo: rule.capPerInvoiceKobo, capTotalKobo: rule.capTotalKobo, frequency: rule.frequency, durationMonths: rule.durationMonths, holdingPeriodDays: rule.holdingPeriodDays, service: rule.service };
+    const settings = await WithdrawalSettings.findOne({ key: "platform" }).lean();
+    return { ruleId: rule._id, version: rule.version, type: rule.type, value: rule.value, capPerInvoiceKobo: rule.capPerInvoiceKobo, capTotalKobo: rule.capTotalKobo, frequency: rule.frequency, durationMonths: rule.durationMonths, holdingPeriodDays: settings?.holdingPeriodDays ?? 14, service: rule.service };
   }
 
   // Calculates a deterministic commission in kobo using the immutable terms captured by the referral.
@@ -101,8 +103,9 @@ export class EarningsService {
     const referral = await Referral.findById(referralId);
     if (!referral) throw new NotFoundError("Referral not found");
     if (referral.eligibility !== ReferralEligibility.ELIGIBLE) throw new BadRequestError("Only eligible referrals can earn commission");
-    const snapshot: any = referral.commissionRuleSnapshot;
-    if (!snapshot) throw new BadRequestError("This referral has no commission terms; contact finance");
+    const referralSnapshot: any = referral.commissionRuleSnapshot;
+    if (!referralSnapshot) throw new BadRequestError("This referral has no commission terms; contact finance");
+    const snapshot = { ...referralSnapshot, holdingPeriodDays: referralSnapshot.holdingPeriodDays ?? 14 };
     const paidAt = new Date(input.paidAt);
     const invoiceAmountKobo = nairaToKobo(input.invoiceAmountNaira);
     const key = crypto.createHash("sha256").update(`${referralId}:${input.invoiceReference.trim().toLowerCase()}`).digest("hex");

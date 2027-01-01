@@ -48,6 +48,7 @@ export interface IEarning extends Document {
   ruleSnapshot?: IRuleSnapshot;
   relatedEarningId?: Types.ObjectId;
   withdrawalId?: Types.ObjectId;
+  earningBreakdown?: Array<{ earningId: Types.ObjectId; referralId?: Types.ObjectId; companyId?: Types.ObjectId; invoiceReference?: string; amountKobo: number }>;
   reason?: string;
   actorId?: Types.ObjectId;
   createdAt: Date;
@@ -84,6 +85,7 @@ const EarningSchema = new Schema<IEarning>({
   ruleSnapshot: { type: RuleSnapshotSchema, immutable: true },
   relatedEarningId: { type: Schema.Types.ObjectId, ref: "Earning", immutable: true },
   withdrawalId: { type: Schema.Types.ObjectId, ref: "Withdrawal", immutable: true },
+  earningBreakdown: [{ earningId: { type: Schema.Types.ObjectId, ref: "Earning", required: true }, referralId: { type: Schema.Types.ObjectId, ref: "Referral" }, companyId: { type: Schema.Types.ObjectId, ref: "Company" }, invoiceReference: { type: String, trim: true }, amountKobo: { type: Number, required: true, min: 1 } }],
   reason: { type: String, trim: true, maxlength: 2000, immutable: true },
   actorId: { type: Schema.Types.ObjectId, ref: "User", immutable: true },
 }, { timestamps: { createdAt: true, updatedAt: false } });

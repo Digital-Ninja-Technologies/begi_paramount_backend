@@ -5,7 +5,8 @@ export enum NotificationEvent {
   APPROVED = "APPROVED",
   REJECTED = "REJECTED",
   SUSPENDED = "SUSPENDED",
-  ACTIVATED = "ACTIVATED"
+  ACTIVATED = "ACTIVATED",
+  PAYOUT_ACCOUNT_CHANGED = "PAYOUT_ACCOUNT_CHANGED",
 }
 
 export enum NotificationChannel {

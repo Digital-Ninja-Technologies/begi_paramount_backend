@@ -33,6 +33,15 @@ export type EmailNotificationResult = "sent" | "skipped" | "failed";
 
 const eventCopy: Record<NotificationEvent, { title: string; message: string }> =
   {
+    [NotificationEvent.APPROVAL_NEEDED]: { title: "Approval needed", message: "Your account requires approval before you can use referral features." },
+    [NotificationEvent.APPROVED]: { title: "Account approved", message: "Your account is approved and ready to use." },
+    [NotificationEvent.REJECTED]: { title: "Account not approved", message: "Your account approval request was not approved." },
+    [NotificationEvent.SUSPENDED]: { title: "Account suspended", message: "Your account has been suspended. Contact support for assistance." },
+    [NotificationEvent.ACTIVATED]: { title: "Account activated", message: "Your account is active again." },
+    [NotificationEvent.PAYOUT_ACCOUNT_CHANGED]: {
+      title: "Payout account updated",
+      message: "Your payout account details were updated. Withdrawals are paused for the configured security period.",
+    },
    
     [NotificationEvent.ADMIN_CONTACT_SUBMITTED]: {
       title: "New contact message",

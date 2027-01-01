@@ -13,6 +13,7 @@ import { ReferralEligibility, ReferralSource, ReferralStatus } from "../models/r
 import { ReferralEventType } from "../models/referral-event.model";
 import { ReferralRepository } from "../repositories/referral.repository";
 import { EarningsService } from "../../earnings/services/earnings.service";
+import { WithdrawalSettings } from "../../withdrawals/models/withdrawal-settings.model";
 
 export type ReferralSubmission = {
   companyId?: string;
@@ -161,8 +162,9 @@ export class ReferralService {
       throw new NotFoundError("Referral code not found or inactive");
     }
 
+    const platformSettings = await WithdrawalSettings.findOne({ key: "platform" }).lean();
     const configuredWindow = Number((company.configuration as any)?.attributionWindowDays);
-    const attributionWindowDays = Number.isInteger(configuredWindow) && configuredWindow > 0 ? configuredWindow : 90;
+    const attributionWindowDays = platformSettings?.referralLinkDurationDays || (Number.isInteger(configuredWindow) && configuredWindow > 0 ? configuredWindow : 90);
     const issuedAt = new Date();
     const expiresAt = new Date(issuedAt.getTime() + attributionWindowDays * 24 * 60 * 60 * 1000);
     const token = jwt.sign({ purpose: "referral-attribution", companyId: company.id, referrerId: referrer.id, referralCode: referrer.referralCode }, env.JWT_SECRET, { expiresIn: attributionWindowDays * 24 * 60 * 60 });
