@@ -20,7 +20,7 @@ const publicReferralLimit = createRateLimiter(12, 15 * 60 * 1000, "Too many refe
 
 // Restricts paid confirmation to reviewers assigned the separate finance permission.
 const authorizeStatusChange = (req: Request, res: Response, next: NextFunction) => {
-  const permission = req.body.status === "PAID" ? "Referral:MARK_PAID" : "Referral:REVIEW";
+  const permission = ["PART_PAID", "PAID"].includes(req.body.status) ? "Referral:MARK_PAID" : "Referral:REVIEW";
   return authorize(permission)(req, res, next);
 };
 

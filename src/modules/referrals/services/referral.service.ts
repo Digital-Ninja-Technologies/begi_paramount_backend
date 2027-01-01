@@ -473,7 +473,8 @@ export class ReferralService {
 
     if (!referral) throw new NotFoundError("Referral not found");
     if (referral.status === status) throw new ConflictError("Referral is already in that status");
-    if (status === ReferralStatus.PAID && referral.status !== ReferralStatus.WON) throw new BadRequestError("A referral must be marked won before finance marks it paid");
+    if (status === ReferralStatus.PART_PAID && referral.status !== ReferralStatus.WON) throw new BadRequestError("A referral must be marked won before it can be marked part paid");
+    if (status === ReferralStatus.PAID && referral.status !== ReferralStatus.WON && referral.status !== ReferralStatus.PART_PAID) throw new BadRequestError("A referral must be marked won or part paid before finance marks it paid");
     if (status === ReferralStatus.REVERSED && referral.status !== ReferralStatus.PAID) throw new BadRequestError("Only a paid referral can be reversed");
 
     const fromStatus = referral.status;
